@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Painel de Monitoramento</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="monitor-page">
+  <main class="monitor-layout" data-monitor-root>
+    <header class="monitor-toolbar" data-monitor-toolbar>
+      <div>
+        <p class="eyebrow">Painel ao vivo</p>
+        <h1>Hosts monitorados</h1>
+        <p class="subtitle">
+          Ranqueado por prioridade: offline primeiro, depois maior latencia.
+        </p>
+      </div>
+      <div class="toolbar-actions">
+        <a class="link-button" href="{{ url_for('cadastro') }}">Ir para cadastro</a>
+        <button id="refreshButton" type="button" class="secondary-button">Atualizar agora</button>
+      </div>
+    </header>
+
+    <section class="monitor-grid" id="monitorGrid">
+      {% for host in hosts %}
+        <article class="monitor-card" data-ip="{{ host.ip }}">
+          <div class="monitor-card-header">
+            <span class="status-dot status-unknown"></span>
+            <span class="monitor-status-text">Verificando...</span>
+          </div>
+          <h2>{{ host.name }}</h2>
+          <p class="monitor-ip">{{ host.ip }}</p>
+          <p class="monitor-latency">Latencia: verificando...</p>
+        </article>
+      {% else %}
+        <article class="monitor-card empty-monitor-card">
+          <h2>Nenhum host cadastrado</h2>
+          <p class="monitor-ip">Abra a tela de cadastro para adicionar os IPs monitorados.</p>
+        </article>
+      {% endfor %}
+    </section>
+
+    <section class="host-alert-overlay" id="hostAlertOverlay" hidden>
+      <div class="host-alert-content">
+        <p class="host-alert-label">Alerta de queda</p>
+        <h2 id="hostAlertTitle">Host fora</h2>
+        <p id="hostAlertIp">0.0.0.0</p>
+        <p id="hostAlertMessage">O host perdeu a conexao com a rede.</p>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

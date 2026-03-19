@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Monitor de Trafego</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="monitor-page">
+  <main class="monitor-layout">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Monitor de Dados</p>
+        <h1>Top {{ top_count }} IPs com maior trafego</h1>
+        <p class="subtitle">
+          Range monitorado: {{ traffic_range_start }} ate {{ traffic_range_end }}.
+          Ranking calculado pela movimentacao dos ultimos {{ traffic_data.window_seconds }} segundos.
+        </p>
+      </div>
+      <div class="toolbar-actions">
+        <a class="link-button" href="{{ url_for('monitor') }}">Voltar ao ping</a>
+        <button id="trafficRefreshButton" type="button" class="secondary-button">Atualizar agora</button>
+      </div>
+    </header>
+
+    <section class="card traffic-card">
+      <div class="traffic-status-bar">
+        <strong id="trafficCaptureMessage">{{ traffic_data.message }}</strong>
+      </div>
+      <div class="table-wrapper">
+        <table class="traffic-table">
+          <thead>
+            <tr>
+              <th>Posicao</th>
+              <th>IP</th>
+              <th>Host</th>
+              <th>Uso no periodo</th>
+              <th>Media por segundo</th>
+            </tr>
+          </thead>
+          <tbody id="trafficTableBody">
+            {% for item in traffic_items %}
+              <tr>
+                <td>{{ loop.index }}</td>
+                <td>{{ item.ip }}</td>
+                <td>{{ item.host }}</td>
+                <td>{{ item.bytes_total }} bytes</td>
+                <td>{{ '%.1f'|format(item.bytes_per_second) }} B/s</td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="5" class="empty-state">Nenhum trafego detectado ainda.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='monitoradados.js') }}"></script>
+</body>
+</html>

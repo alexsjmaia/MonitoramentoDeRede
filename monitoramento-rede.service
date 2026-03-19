@@ -1,0 +1,14 @@
+[Unit]
+Description=Monitoramento de Rede em Python
+After=network.target
+
+[Service]
+Type=simple
+User=root
+WorkingDirectory=/usr/alex/MonitoramentoDeRede
+ExecStart=/usr/alex/MonitoramentoDeRede/.venv/bin/python3 /usr/alex/MonitoramentoDeRede/app.py
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

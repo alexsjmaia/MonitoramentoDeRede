@@ -1,0 +1,154 @@
+[
+  {
+    "name": "ADM Mumps",
+    "ip": "192.168.1.197"
+  },
+  {
+    "ip": "192.168.1.41",
+    "name": "ADM NF-e"
+  },
+  {
+    "ip": "192.168.1.52",
+    "name": "Aleksandro RH"
+  },
+  {
+    "name": "Alex CPD",
+    "ip": "192.168.1.84"
+  },
+  {
+    "name": "Alex Reis RH",
+    "ip": "192.168.1.53"
+  },
+  {
+    "name": "Aline RH",
+    "ip": "192.168.1.54"
+  },
+  {
+    "name": "Ana CTB",
+    "ip": "192.168.1.45"
+  },
+  {
+    "ip": "192.168.19.50",
+    "name": "Araraquara Principal"
+  },
+  {
+    "ip": "192.168.19.49",
+    "name": "Araraquara Reserva"
+  },
+  {
+    "ip": "192.168.17.50",
+    "name": "Araçatuba Principal"
+  },
+  {
+    "ip": "192.168.17.49",
+    "name": "Araçatuba Reserva"
+  },
+  {
+    "ip": "192.168.1.44",
+    "name": "Cibelly CTB"
+  },
+  {
+    "name": "Clenilcon CTB",
+    "ip": "192.168.1.63"
+  },
+  {
+    "ip": "192.168.1.77",
+    "name": "Dennis CPD"
+  },
+  {
+    "name": "Eduardo CPD",
+    "ip": "192.168.1.74"
+  },
+  {
+    "name": "Eliane CTB",
+    "ip": "192.168.1.64"
+  },
+  {
+    "ip": "192.168.1.196",
+    "name": "Estacionamento Mumps"
+  },
+  {
+    "ip": "192.168.1.190",
+    "name": "Estoque Mumps"
+  },
+  {
+    "ip": "192.168.1.199",
+    "name": "Firewall 199"
+  },
+  {
+    "name": "Firewall VPN",
+    "ip": "192.168.1.185"
+  },
+  {
+    "ip": "192.168.13.50",
+    "name": "Jundiai Principal"
+  },
+  {
+    "ip": "192.168.13.49",
+    "name": "Jundiai Reserva"
+  },
+  {
+    "ip": "192.168.1.46",
+    "name": "Lucimara CTB"
+  },
+  {
+    "ip": "192.168.1.70",
+    "name": "Marco CPD"
+  },
+  {
+    "ip": "192.168.1.60",
+    "name": "Priscila CTB"
+  },
+  {
+    "ip": "192.168.1.91",
+    "name": "Renata CTB"
+  },
+  {
+    "name": "RH Neide",
+    "ip": "192.168.1.42"
+  },
+  {
+    "ip": "192.168.20.50",
+    "name": "RioBonito Principal"
+  },
+  {
+    "ip": "192.168.18.50",
+    "name": "RioClaro Principal"
+  },
+  {
+    "ip": "192.168.18.49",
+    "name": "RioClaro Reserva"
+  },
+  {
+    "ip": "192.168.24.50",
+    "name": "RioPreto Principal"
+  },
+  {
+    "ip": "192.168.24.49",
+    "name": "RioPreto Reserva"
+  },
+  {
+    "name": "Simone RH",
+    "ip": "192.168.1.58"
+  },
+  {
+    "ip": "192.168.1.168",
+    "name": "TV Freitas"
+  },
+  {
+    "ip": "192.168.11.50",
+    "name": "Uberaba Principal"
+  },
+  {
+    "ip": "192.168.11.49",
+    "name": "Uberaba Reserva"
+  },
+  {
+    "ip": "192.168.10.50",
+    "name": "Uberlandia Principal"
+  },
+  {
+    "ip": "192.168.10.49",
+    "name": "Uberlandia Reserva"
+  }
+]

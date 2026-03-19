@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cadastro de Hosts</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body class="page-shell" data-auto-redirect-url="{{ url_for('monitor') }}">
+  <main class="container">
+    <header class="page-header">
+      <div>
+        <p class="eyebrow">Monitoramento de Rede</p>
+        <h1>Cadastro de hosts</h1>
+        <p class="subtitle">
+          Cadastre os IPs e nomes que serao acompanhados. Depois de configurar,
+          abra o painel de monitoramento para exibir somente os hosts em tela cheia.
+        </p>
+      </div>
+      <a class="link-button" href="{{ url_for('monitor') }}">Abrir painel</a>
+    </header>
+
+    <section class="hero">
+      <form class="card form-card" method="post" action="{{ url_for('add_host') }}">
+        <h2>Novo host</h2>
+        <label for="name">Nome do host</label>
+        <input id="name" name="name" type="text" placeholder="Ex.: Servidor Financeiro" required>
+
+        <label for="ip">Endereco IP</label>
+        <input id="ip" name="ip" type="text" placeholder="Ex.: 192.168.0.10" required>
+
+        <button type="submit">Cadastrar IP</button>
+
+        {% if error %}
+          <p class="message error">{{ error }}</p>
+        {% endif %}
+      </form>
+
+      <section class="card info-card">
+        <h2>Regras do painel</h2>
+        <p>Verde: host respondendo normalmente.</p>
+        <p>Laranja: host respondendo acima de {{ warning_threshold }} ms.</p>
+        <p>Vermelho: host sem resposta ao ping.</p>
+        <p>O painel entra em modo tela cheia apos 10 segundos sem interacao.</p>
+        <p>Na tela de cadastro, sem uso por 10 segundos, o sistema retorna ao painel automaticamente.</p>
+      </section>
+    </section>
+
+    <section class="card table-card">
+      <div class="table-header">
+        <div>
+          <h2>Hosts cadastrados</h2>
+          <p>Gerencie a lista de IPs monitorados.</p>
+        </div>
+      </div>
+
+      <div class="table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Host</th>
+              <th>IP</th>
+              <th>Editar nome</th>
+              <th>Acao</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for host in hosts %}
+              <tr>
+                <td>{{ host.name }}</td>
+                <td>{{ host.ip }}</td>
+                <td>
+                  <form method="post" action="{{ url_for('edit_host', ip=host.ip) }}" class="inline-edit-form">
+                    <input
+                      type="text"
+                      name="name"
+                      value="{{ host.name }}"
+                      aria-label="Editar nome do host {{ host.ip }}"
+                      required
+                    >
+                    <button type="submit" class="secondary-button">Salvar</button>
+                  </form>
+                </td>
+                <td>
+                  <form method="post" action="{{ url_for('delete_host', ip=host.ip) }}">
+                    <button type="submit" class="danger-button">Excluir</button>
+                  </form>
+                </td>
+              </tr>
+            {% else %}
+              <tr>
+                <td colspan="4" class="empty-state">Nenhum IP cadastrado ainda.</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
