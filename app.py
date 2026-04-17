@@ -5,16 +5,18 @@ import subprocess
 import threading
 import time
 from collections import deque
+from functools import wraps
 from ipaddress import ip_address
 from pathlib import Path
 
-from flask import Flask, jsonify, redirect, render_template, request, url_for
+from flask import Flask, jsonify, redirect, render_template, request, session, url_for
 
 
 BASE_DIR = Path(__file__).resolve().parent
 DATA_DIR = BASE_DIR / "data"
 HOSTS_FILE = DATA_DIR / "hosts.json"
 TRAFFIC_HOSTS_FILE = DATA_DIR / "traffic_hosts.json"
+ESTQ_FILE = BASE_DIR / "arquivos" / "ESTQ.TXT"
 PING_WARNING_MS = 20
 PING_TIMEOUT_SECONDS = 2
 STATUS_CACHE_TTL_SECONDS = 5
@@ -23,6 +25,20 @@ TRAFFIC_MIN_HOST = 1
 TRAFFIC_MAX_HOST = 199
 TRAFFIC_TOP_COUNT = 10
 TRAFFIC_WINDOW_SECONDS = 10
+DEFAULT_USERNAME = "admin"
+DEFAULT_PASSWORD = "801973"
+ESTAC_USERNAME = "estac"
+ESTAC_PASSWORD = "estac"
+STORE_CODES = ["LIM", "AME", "UBL", "UBR", "JUN", "ANA", "ACT", "RCL", "ARA", "RIO", "SRP"]
+VISIBLE_STORE_CODES = ["UBL", "UBR", "JUN", "ACT", "RCL", "ARA", "RIO", "SRP"]
+ESTAC_OPTIONS = [
+    "Entrada de Veiculos",
+    "Reimprime a ultima Entrada",
+    "Cancela ultima Entrada",
+    "Saida de veiculos",
+    "Consulta Estacionamento",
+    "Cadastra precos",
+]
 TRAFFIC_IGNORED_IPS = set([
     "192.168.1.32",
     "192.168.1.33",
@@ -54,6 +70,7 @@ IGNORED_NEIGH_STATES = set(["FAILED", "INCOMPLETE", "NOARP"])
 
 app = Flask(__name__)
 app.config["JSON_AS_ASCII"] = False
+app.secret_key = "monitoramento-de-rede-login-801973"
 
 _status_cache = {}
 _cache_lock = threading.Lock()
@@ -67,6 +84,11 @@ _traffic_state = {
 }
 _tcpdump_process = None
 _tcpdump_thread = None
+_inventory_cache = {
+    "mtime": None,
+    "references": [],
+    "items": {},
+}
 
 
 def ensure_storage():
@@ -102,6 +124,172 @@ def load_traffic_hosts():
             return json.loads(traffic_hosts_file.read())
     except ValueError:
         return {}
+
+
+def load_inventory_data():
+    if not ESTQ_FILE.exists():
+        return {
+            "references": [],
+            "items": {},
+            "available": False,
+            "message": "Arquivo ESTQ.TXT nao encontrado em arquivos/ESTQ.TXT.",
+        }
+
+    current_mtime = ESTQ_FILE.stat().st_mtime
+    if _inventory_cache["mtime"] == current_mtime:
+        return {
+            "references": _inventory_cache["references"],
+            "items": _inventory_cache["items"],
+            "available": True,
+            "message": "",
+        }
+
+    references = []
+    items = {}
+
+    with ESTQ_FILE.open("r", encoding="utf-8", errors="ignore") as inventory_file:
+        header_line = inventory_file.readline()
+        if not header_line:
+            return {
+                "references": [],
+                "items": {},
+                "available": False,
+                "message": "Arquivo ESTQ.TXT esta vazio.",
+            }
+
+        headers = [column.strip() for column in header_line.strip().split("|")]
+        header_indexes = {}
+        for index, column in enumerate(headers):
+            header_indexes[column] = index
+
+        required_columns = ["Referencia", "Descricao", "Ref.Fornecedor", "Fornecedor", "Setor"]
+        for column in required_columns + STORE_CODES:
+            if column not in header_indexes:
+                return {
+                    "references": [],
+                    "items": {},
+                    "available": False,
+                    "message": "Coluna obrigatoria ausente no ESTQ.TXT: {0}".format(column),
+                }
+
+        for line in inventory_file:
+            raw_line = line.strip()
+            if not raw_line:
+                continue
+
+            parts = raw_line.split("|")
+            if len(parts) < len(headers):
+                continue
+
+            reference = parts[header_indexes["Referencia"]].strip()
+            if not reference:
+                continue
+
+            item_data = {
+                "reference": reference,
+                "description": parts[header_indexes["Descricao"]].strip(),
+                "supplier_reference": parts[header_indexes["Ref.Fornecedor"]].strip(),
+                "supplier": parts[header_indexes["Fornecedor"]].strip(),
+                "sector": parts[header_indexes["Setor"]].strip(),
+                "stock_by_store": {},
+            }
+
+            for store_code in STORE_CODES:
+                item_data["stock_by_store"][store_code] = parts[header_indexes[store_code]].strip()
+
+            references.append(reference)
+            items[reference] = item_data
+
+    _inventory_cache["mtime"] = current_mtime
+    _inventory_cache["references"] = references
+    _inventory_cache["items"] = items
+
+    return {
+        "references": references,
+        "items": items,
+        "available": True,
+        "message": "",
+    }
+
+
+def find_inventory_item(reference_code):
+    inventory_data = load_inventory_data()
+    normalized_reference = reference_code.strip()
+
+    if not normalized_reference:
+        return inventory_data, None
+
+    item = inventory_data["items"].get(normalized_reference)
+    if item:
+        return inventory_data, item
+
+    trimmed_reference = normalized_reference.lstrip("0")
+    for reference, candidate in inventory_data["items"].items():
+        if reference.lstrip("0") == trimmed_reference:
+            return inventory_data, candidate
+
+    return inventory_data, None
+
+
+def build_inventory_store_rows(item):
+    store_rows = []
+    total_stock = 0
+
+    if not item:
+        return store_rows, total_stock
+
+    for store_code in VISIBLE_STORE_CODES:
+        quantity_text = item["stock_by_store"].get(store_code, "0").strip() or "0"
+        try:
+            quantity_value = int(float(quantity_text.replace(",", ".")))
+        except ValueError:
+            quantity_value = 0
+
+        store_rows.append({
+            "code": store_code,
+            "quantity_text": quantity_text,
+            "quantity_value": quantity_value,
+            "has_stock": quantity_value > 0,
+        })
+        total_stock += quantity_value
+
+    return store_rows, total_stock
+
+
+def is_logged_in():
+    return session.get("authenticated") is True
+
+
+def is_estac_logged_in():
+    return session.get("estac_authenticated") is True
+
+
+def login_required(view_function):
+    @wraps(view_function)
+    def wrapped_view(*args, **kwargs):
+        if not is_logged_in():
+            return redirect(url_for("login", next=request.path))
+        return view_function(*args, **kwargs)
+
+    return wrapped_view
+
+
+def estac_login_required(view_function):
+    @wraps(view_function)
+    def wrapped_view(*args, **kwargs):
+        if not is_estac_logged_in():
+            return redirect(url_for("estac_login", next=request.path))
+        return view_function(*args, **kwargs)
+
+    return wrapped_view
+
+
+@app.context_processor
+def inject_auth_data():
+    return {
+        "is_authenticated": is_logged_in(),
+        "session_username": session.get("username", ""),
+    }
 
 
 def validate_host(name, ip):
@@ -153,15 +341,8 @@ def classify_status(latency_ms, success):
 
 
 def host_sort_key(host_item):
-    status = host_item.get("status")
-    latency_ms = host_item.get("latency_ms")
     name = host_item.get("name", "").lower()
-
-    if status == "down":
-        return (0, 0, name)
-    if latency_ms is None:
-        return (2, 0, name)
-    return (1, -latency_ms, name)
+    return name
 
 
 def is_tracked_traffic_ip(ip):
@@ -383,10 +564,118 @@ def ping_host(ip):
 
 @app.route("/", methods=["GET"])
 def index():
-    return redirect(url_for("monitor"))
+    return redirect(url_for("login"))
+
+
+@app.route("/login", methods=["GET"])
+def login():
+    if is_logged_in():
+        return redirect(url_for("menu"))
+
+    error = request.args.get("error")
+    next_url = request.args.get("next", url_for("menu"))
+    return render_template("login.html", error=error, next_url=next_url)
+
+
+@app.route("/login", methods=["POST"])
+def login_submit():
+    username = request.form.get("username", "").strip()
+    password = request.form.get("password", "")
+    next_url = request.form.get("next_url", url_for("menu"))
+
+    if username == DEFAULT_USERNAME and password == DEFAULT_PASSWORD:
+        session["authenticated"] = True
+        session["username"] = DEFAULT_USERNAME
+        if not next_url or not next_url.startswith("/"):
+            next_url = url_for("menu")
+        return redirect(next_url)
+
+    return redirect(url_for("login", error="Usuario ou senha invalidos.", next=next_url))
+
+
+@app.route("/logout", methods=["POST"])
+@login_required
+def logout():
+    session.clear()
+    return redirect(url_for("login"))
+
+
+@app.route("/menu", methods=["GET"])
+@login_required
+def menu():
+    return render_template("menu.html")
+
+
+@app.route("/estac/login", methods=["GET"])
+def estac_login():
+    if is_estac_logged_in():
+        return redirect(url_for("estac_menu"))
+
+    error = request.args.get("error")
+    next_url = request.args.get("next", url_for("estac_menu"))
+    return render_template("estac_login.html", error=error, next_url=next_url)
+
+
+@app.route("/estac/login", methods=["POST"])
+def estac_login_submit():
+    username = request.form.get("username", "").strip()
+    password = request.form.get("password", "")
+    next_url = request.form.get("next_url", url_for("estac_menu"))
+
+    if username == ESTAC_USERNAME and password == ESTAC_PASSWORD:
+        session["estac_authenticated"] = True
+        session["estac_username"] = ESTAC_USERNAME
+        if not next_url or not next_url.startswith("/"):
+            next_url = url_for("estac_menu")
+        return redirect(next_url)
+
+    return redirect(url_for("estac_login", error="Usuario ou senha invalidos.", next=next_url))
+
+
+@app.route("/estac/logout", methods=["POST"])
+@estac_login_required
+def estac_logout():
+    session.pop("estac_authenticated", None)
+    session.pop("estac_username", None)
+    return redirect(url_for("estac_login"))
+
+
+@app.route("/estac", methods=["GET"])
+@estac_login_required
+def estac_menu():
+    return render_template("estac_menu.html", estac_options=ESTAC_OPTIONS)
+
+
+@app.route("/vendas-por-periodo", methods=["GET"])
+@login_required
+def vendas_por_periodo():
+    reference_code = request.args.get("reference", "").strip()
+    inventory_error = None
+    item = None
+    store_rows = []
+    total_stock = 0
+
+    inventory_data, item = find_inventory_item(reference_code)
+    if not inventory_data["available"]:
+        inventory_error = inventory_data["message"]
+    elif reference_code and not item:
+        inventory_error = "Referencia nao encontrada no arquivo ESTQ.TXT."
+    elif item:
+        store_rows, total_stock = build_inventory_store_rows(item)
+
+    return render_template(
+        "vendas_por_periodo.html",
+        reference_code=reference_code,
+        references=inventory_data["references"],
+        item=item,
+        inventory_error=inventory_error,
+        store_rows=store_rows,
+        total_stock=total_stock,
+    )
 
 
 @app.route("/cadastro", methods=["GET"])
+@login_required
 def cadastro():
     hosts = load_hosts()
     error = request.args.get("error")
@@ -409,6 +698,7 @@ def monitor():
 
 
 @app.route("/monitoradados", methods=["GET"])
+@login_required
 def monitoradados():
     traffic_data = get_top_traffic_hosts()
     return render_template(
@@ -422,6 +712,7 @@ def monitoradados():
 
 
 @app.route("/hosts", methods=["POST"])
+@login_required
 def add_host():
     hosts = load_hosts()
     name = request.form.get("name", "")
@@ -442,6 +733,7 @@ def add_host():
 
 
 @app.route("/hosts/<path:ip>/delete", methods=["POST"])
+@login_required
 def delete_host(ip):
     hosts = load_hosts()
     filtered_hosts = [host for host in hosts if host["ip"] != ip]
@@ -452,6 +744,7 @@ def delete_host(ip):
 
 
 @app.route("/hosts/<path:ip>/edit", methods=["POST"])
+@login_required
 def edit_host(ip):
     hosts = load_hosts()
     new_name = request.form.get("name", "").strip()
@@ -494,6 +787,7 @@ def api_hosts():
 
 
 @app.route("/api/monitoradados", methods=["GET"])
+@login_required
 def api_monitoradados():
     return jsonify(get_top_traffic_hosts())
 
